@@ -18,6 +18,7 @@ chess-engine/              ← main folder
 #include "search.h"
 #include <iostream>
 #include <vector>
+#include <sstream>
 
 // Build a bitboard from square names, e.g. squares({"b3", "c2"})
 U64 squares(std::vector<std::string> names) {
@@ -50,10 +51,16 @@ void checkNumber(std::string testName, int got, int expected) {
         std::cout << "FAIL  " << testName << "   got " << got << ", expected " << expected << "\n";
 }
 
-int main() {
-    initLeaperTables();
-    initMagics();
+void checkMove(std::string testName, Move got, std::string expected) {
+    std::string text = moveToString(got);
+    if (text == expected)
+        std::cout << "PASS  " << testName << "\n";
+    else
+        std::cout << "FAIL  " << testName << "   got " << text << ", expected " << expected << "\n";
+}
 
+void runTests() {
+    
     // white pawns: should show the full 2nd rank
     printBitboard(squares({ "a2", "b2", "c2", "d2", "e2", "f2", "g2", "h2" }));
 
@@ -114,5 +121,149 @@ int main() {
 
     loadFEN(board, "8/2p5/3p4/KP5r/1R3p1k/8/4P1P1/8 w - - 0 1");
     checkNumber("position 3 perft 5", perft(board, 5), 674624);
+
+
+
+    loadFEN(board, "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1");
+    checkNumber("eval start position", evaluate(board), 0);
+
+    loadFEN(board, "rnb1kbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1");
+    checkNumber("eval white up a queen", evaluate(board), 900);
+
+    loadFEN(board, "rnb1kbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR b KQkq - 0 1");
+    checkNumber("eval same, black to move", evaluate(board), -900);
+
+
+    loadFEN(board, "4k3/8/8/3q4/8/8/3R4/4K3 w - - 0 1");
+    checkMove("depth 1 takes the free queen", findBestMoveMinimax(board, 1), "d2d5");
+
+    loadFEN(board, "6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1");
+    checkMove("depth 2 finds mate in 1", findBestMoveMinimax(board, 2), "a1a8");
+    checkNumber("mate score", minimax(board, 2, 0), MATE_SCORE - 1);
+    checkMove("alpha-beta finds the same mate", findBestMove(board, 2), "a1a8");
+
+    // pawn on d5 is defended by c6
+    loadFEN(board, "4k3/8/2p5/3p4/8/8/8/3QK3 w - - 0 1");
+    checkMove("depth 1 grabs the defended pawn", findBestMoveMinimax(board, 1), "d1d5");
+    checkNumber("depth 2 sees the recapture (score)", minimax(board, 2, 0), 700);
+
+    // minimax vs alpha-beta: same score, far fewer positions
+    loadFEN(board, "r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1");
+
+    nodes = 0;
+    int minimaxScore = minimax(board, 4, 0);
+    long long minimaxNodes = nodes;
+
+    nodes = 0;
+    int alphaBetaScore = alphaBeta(board, 4, -INFINITY_SCORE, INFINITY_SCORE, 0);
+    long long alphaBetaNodes = nodes;
+
+    checkNumber("alpha-beta gives the same score", alphaBetaScore, minimaxScore);
+    std::cout << "minimax nodes:    " << minimaxNodes << "\n";
+    std::cout << "alpha-beta nodes: " << alphaBetaNodes << "\n";
+  
+}
+
+const std::string START_FEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
+
+// "e2e4" -> the matching move from the move list
+Move parseMove(Board& board, const std::string& text) {
+    MoveList list;
+    generateMoves(board, list);
+
+    for (int i = 0; i < list.count; i++) {
+        if (moveToString(list.moves[i]) == text)
+            return list.moves[i];
+    }
+    return NO_MOVE;
+}
+
+
+void handlePosition(Board& board, std::istringstream& input) {
+    std::string word;
+    input >> word;
+
+    if (word == "startpos") {
+        loadFEN(board, START_FEN);
+        input >> word;                      
+    }
+    else if (word == "fen") {
+        std::string fen, part;
+        while (input >> part && part != "moves")
+            fen += part + " ";
+        loadFEN(board, fen);
+        word = part;
+    }
+
+    if (word == "moves") {
+        std::string moveText;
+        while (input >> moveText) {
+            Move move = parseMove(board, moveText);
+            makeMove(board, move);
+        }
+    }
+}
+
+// go depth 6 | go movetime 1000 | go wtime 60000 btime 60000 winc 0 binc 0
+void handleGo(Board& board, std::istringstream& input) {
+    int depth = 64;
+    int moveTime = 0;
+    int myTime = 0, myInc = 0;
+
+    std::string word;
+    while (input >> word) {
+        int value;
+        input >> value;
+        if (word == "depth") depth = value;
+        if (word == "movetime") moveTime = value;
+        if (word == "wtime" && board.side == WHITE) myTime = value;
+        if (word == "btime" && board.side == BLACK) myTime = value;
+        if (word == "winc" && board.side == WHITE) myInc = value;
+        if (word == "binc" && board.side == BLACK) myInc = value;
+    }
+
+    int timeMs = moveTime;
+    if (myTime > 0) timeMs = myTime / 30 + myInc / 2;      // spend about 1/30 of the clock
+
+    Move best = think(board, timeMs, depth);
+    std::cout << "bestmove " << moveToString(best) << std::endl;
+}
+
+void uciLoop() {
+    Board board;
+    loadFEN(board, START_FEN);
+
+    std::string line;
+    while (std::getline(std::cin, line)) {
+        std::istringstream input(line);
+        std::string command;
+        input >> command;
+
+        if (command == "uci") {
+            std::cout << "id name MyEngine\n";        // your engine's name
+            std::cout << "id author me\n";
+            std::cout << "uciok" << std::endl;
+        }
+        else if (command == "isready")    std::cout << "readyok" << std::endl;
+        else if (command == "ucinewgame") loadFEN(board, START_FEN);
+        else if (command == "position")   handlePosition(board, input);
+        else if (command == "go")         handleGo(board, input);
+        else if (command == "quit")       break;
+
+        // my own commands, for testing and filming
+        else if (command == "d")          printBoard(board);
+        else if (command == "test")       runTests();
+        else if (command == "perft") {
+            int depth;
+            input >> depth;
+            perftDivide(board, depth);
+        }
+    }
+}
+
+int main() {
+    initLeaperTables();
+    initMagics();
+    uciLoop();
     return 0;
 }

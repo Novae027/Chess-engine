@@ -10,4 +10,6 @@ extern long long nodes;     // positions visited, for the counters in the video
 int evaluate(const Board& board);
 int minimax(Board& board, int depth, int ply);
 int alphaBeta(Board& board, int depth, int alpha, int beta, int ply);
-Move searchRoot(Board& board, int depth, bool useAlphaBeta, int& bestScore);
+Move findBestMove(Board& board, int depth, Move firstMove = NO_MOVE);
+Move findBestMoveMinimax(Board& board, int depth);
+Move think(Board& board, int timeMs, int maxDepth);

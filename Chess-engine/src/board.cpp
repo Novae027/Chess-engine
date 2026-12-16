@@ -81,9 +81,12 @@ void printBoard(const Board& board) {
 // e2e4, or e7e8q for a promotion
 std::string moveToString(const Move& move) {
     std::string text = nameOfSquare(move.from) + nameOfSquare(move.to);
-    const std::string promotionLetters = "nbrq";
-    int index = (move.promotion % 6) - 1;      // knight=0, bishop=1, rook=2, queen=3
-    text += promotionLetters[index];
+
+    if (move.promotion != NO_PIECE) {
+        const std::string promotionLetters = "nbrq";
+        int index = (move.promotion % 6) - 1;      // knight=0, bishop=1, rook=2, queen=3
+        text += promotionLetters[index];
+    }
     return text;
 }
 void printMoves(const MoveList& list) {
