@@ -43,3 +43,4 @@ void generatePieceMoves(const Board& board, MoveList& list);
 bool makeMove(Board& board, const Move& move);
 long long perft(const Board& board, int depth);
 void perftDivide(const Board& board, int depth);
+int pieceOccupation(Board& board, int square);

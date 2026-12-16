@@ -48,7 +48,7 @@ int evaluate(const Board& board) {
 }
 
 
-//not used just for checking
+//not used just for comparing
 int minimax(Board& board, int depth, int ply) {
     nodes++;
     if (depth == 0)return evaluate(board);
@@ -109,18 +109,57 @@ Move findBestMoveMinimax(Board& board, int depth) {
 
 
 
+bool useMoveOrdering = true;      // switch off to compare node counts
+Move killers[64][2];              // 2 quiet moves per ply that caused a cutoff
+
+void pickBest(MoveList& list, int scores[], int start) {
+    int best = start;
+    for (int i = start + 1; i < list.count; i++) {
+        if (scores[i] > scores[best]) best = i;
+    }
+    std::swap(list.moves[start], list.moves[best]);
+    std::swap(scores[start], scores[best]);
+}
+
+int scoreMove(Board& board, const Move& move, int ply) {
+    if (move.flag == CAPTURE || move.flag == EN_PASSANT) {
+        int victim = (move.flag == EN_PASSANT) ? WP : pieceOccupation(board, move.to) % 6;
+        int attacker = move.piece % 6;
+        return 10000 + 10 * PIECE_VALUE[victim] - PIECE_VALUE[attacker];
+    }
+    if (move.promotion != NO_PIECE) return 9500;
+    if (sameMove(move, killers[ply][0])) return 9000;
+    if (sameMove(move, killers[ply][1])) return 8000;
+    return 0;
+}
+
+void storeKiller(const Move& move, int ply) {
+    if (sameMove(move, killers[ply][0])) return;
+    killers[ply][1] = killers[ply][0];
+    killers[ply][0] = move;
+}
+
+
+
 int alphaBeta(Board& board, int depth, int alpha, int beta, int ply) {
     nodes++;
     checkTime();
     if (stopSearch) return 0;
+
     if (depth == 0) return evaluate(board);
 
     MoveList currmoves;
     generateMoves(board, currmoves);
 
+    int scores[256];
+    for (int i = 0; i < currmoves.count; i++)
+        scores[i] = scoreMove(board, currmoves.moves[i], ply);
+
     int legalmoves = 0;
 
     for (int i = 0; i < currmoves.count; i++) {
+        if (useMoveOrdering) pickBest(currmoves, scores, i);
+
         Board saved = board;
         if (!makeMove(board, currmoves.moves[i])) continue;
         legalmoves++;
@@ -129,8 +168,13 @@ int alphaBeta(Board& board, int depth, int alpha, int beta, int ply) {
 
         board = saved;
 
-        if (score >= beta) return beta;     // opponent won't allow this line
-        if (score > alpha) alpha = score;   // new best for me
+        if (score >= beta) {
+            Move move = currmoves.moves[i];
+            if (move.flag != CAPTURE && move.flag != EN_PASSANT)
+                storeKiller(move, ply);
+            return beta;
+        }
+        if (score > alpha) alpha = score;
     }
 
     if (legalmoves == 0) {

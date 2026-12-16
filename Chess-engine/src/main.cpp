@@ -161,6 +161,22 @@ void runTests() {
     checkNumber("alpha-beta gives the same score", alphaBetaScore, minimaxScore);
     std::cout << "minimax nodes:    " << minimaxNodes << "\n";
     std::cout << "alpha-beta nodes: " << alphaBetaNodes << "\n";
+
+    loadFEN(board, "r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1");
+
+    useMoveOrdering = false;
+    nodes = 0;
+    int unorderedScore = alphaBeta(board, 5, -INFINITY_SCORE, INFINITY_SCORE, 0);
+    long long unorderedNodes = nodes;
+
+    useMoveOrdering = true;
+    nodes = 0;
+    int orderedScore = alphaBeta(board, 5, -INFINITY_SCORE, INFINITY_SCORE, 0);
+    long long orderedNodes = nodes;
+
+    checkNumber("ordering keeps the same score", orderedScore, unorderedScore);
+    std::cout << "nodes without ordering: " << unorderedNodes << "\n";
+    std::cout << "nodes with ordering:    " << orderedNodes << "\n";
   
 }
 
@@ -240,7 +256,7 @@ void uciLoop() {
         input >> command;
 
         if (command == "uci") {
-            std::cout << "id name MyEngine\n";        // your engine's name
+            std::cout << "id name MyEngine\n";        
             std::cout << "id author me\n";
             std::cout << "uciok" << std::endl;
         }
