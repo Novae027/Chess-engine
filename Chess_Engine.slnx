@@ -1,0 +1,7 @@
+<Solution>
+  <Configurations>
+    <Platform Name="x64" />
+    <Platform Name="x86" />
+  </Configurations>
+  <Project Path="Chess_Engine.vcxproj" Id="00e5ef0f-66bb-4260-b891-13f61e9ef20d" />
+</Solution>
