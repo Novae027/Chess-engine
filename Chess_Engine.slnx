@@ -3,5 +3,6 @@
     <Platform Name="x64" />
     <Platform Name="x86" />
   </Configurations>
+  <Project Path="ChessGUI/ChessGUI.vcxproj" Id="dd6de048-8efe-4ee2-a1bd-c700a6fa9cd8" />
   <Project Path="Chess_Engine.vcxproj" Id="00e5ef0f-66bb-4260-b891-13f61e9ef20d" />
 </Solution>
