@@ -7,10 +7,12 @@ using U64 = uint64_t;
 enum Color { WHITE, BLACK };
 enum Piece { WP, WN, WB, WR, WQ, WK, BP, BN, BB, BR, BQ, BK, NO_PIECE };
 
-const U64 NOT_A_FILE  = ~0x0101010101010101ULL;
-const U64 NOT_H_FILE  = ~0x8080808080808080ULL;
-const U64 NOT_AB_FILE = NOT_A_FILE & (NOT_A_FILE << 1);
-const U64 NOT_GH_FILE = NOT_H_FILE & (NOT_H_FILE >> 1);
+
+//not used now(after magicboards)
+//const U64 NOT_A_FILE  = ~0x0101010101010101ULL;
+//const U64 NOT_H_FILE  = ~0x8080808080808080ULL;
+//const U64 NOT_AB_FILE = NOT_A_FILE & (NOT_A_FILE << 1);
+//const U64 NOT_GH_FILE = NOT_H_FILE & (NOT_H_FILE >> 1);
 
 
 

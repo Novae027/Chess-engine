@@ -43,4 +43,42 @@
       <Filter>Source Files</Filter>
     </ClCompile>
   </ItemGroup>
+  <ItemGroup>
+    <Image Include="pieces\bB.png">
+      <Filter>Resource Files</Filter>
+    </Image>
+    <Image Include="pieces\bK.png">
+      <Filter>Resource Files</Filter>
+    </Image>
+    <Image Include="pieces\bN.png">
+      <Filter>Resource Files</Filter>
+    </Image>
+    <Image Include="pieces\bP.png">
+      <Filter>Resource Files</Filter>
+    </Image>
+    <Image Include="pieces\bQ.png">
+      <Filter>Resource Files</Filter>
+    </Image>
+    <Image Include="pieces\bR.png">
+      <Filter>Resource Files</Filter>
+    </Image>
+    <Image Include="pieces\wB.png">
+      <Filter>Resource Files</Filter>
+    </Image>
+    <Image Include="pieces\wK.png">
+      <Filter>Resource Files</Filter>
+    </Image>
+    <Image Include="pieces\wN.png">
+      <Filter>Resource Files</Filter>
+    </Image>
+    <Image Include="pieces\wP.png">
+      <Filter>Resource Files</Filter>
+    </Image>
+    <Image Include="pieces\wQ.png">
+      <Filter>Resource Files</Filter>
+    </Image>
+    <Image Include="pieces\wR.png">
+      <Filter>Resource Files</Filter>
+    </Image>
+  </ItemGroup>
 </Project>

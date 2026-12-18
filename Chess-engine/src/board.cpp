@@ -625,15 +625,13 @@ bool makeMove(Board& board, const Move& move) {
     U64 king = board.pieces[(side == WHITE) ? WK : BK];
     int kingSquare = popLowest(king);
 
-    if (isSquareAttacked(board, kingSquare, enemy)) {   // left our own king in check
-        board = saved;
-        return false;
-    }
+    if (isSquareAttacked(board, kingSquare, enemy))
+        return false;      // illegal
     return true;
 }
 
 
-// Count every position reachable in `depth` moves
+// Count every position reachable in depth moves
 long long perft(const Board& board, int depth) {
     if (depth == 0)
         return 1;

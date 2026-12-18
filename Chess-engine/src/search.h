@@ -6,9 +6,12 @@ const int MATE_SCORE = 100000;
 const Move NO_MOVE = { 0, 0, NO_PIECE, NO_PIECE, QUIET };
 
 extern bool useMoveOrdering;
+extern int rootScore;
+extern int currentDepth;
 
 extern long long nodes;     // positions visited, for the counters in the video
 
+bool inCheck(const Board& board);
 int evaluate(const Board& board);
 int minimax(Board& board, int depth, int ply);
 int alphaBeta(Board& board, int depth, int alpha, int beta, int ply);

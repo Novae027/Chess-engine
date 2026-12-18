@@ -219,23 +219,27 @@ void handlePosition(Board& board, std::istringstream& input) {
         }
     }
 }
-
-// go depth 6 | go movetime 1000 | go wtime 60000 btime 60000 winc 0 binc 0
+//Test check (To be done in terminal)
 void handleGo(Board& board, std::istringstream& input) {
     int depth = 64;
     int moveTime = 0;
     int myTime = 0, myInc = 0;
 
     std::string word;
-    while (input >> word) {
+   while (input >> word) {
+        if (word == "infinite" || word == "ponder")
+            continue;                 // words with no number after them
+
         int value;
-        input >> value;
-        if (word == "depth") depth = value;
+        if (!(input >> value))
+            break;
+
+        if (word == "depth")    depth = value;
         if (word == "movetime") moveTime = value;
         if (word == "wtime" && board.side == WHITE) myTime = value;
         if (word == "btime" && board.side == BLACK) myTime = value;
-        if (word == "winc" && board.side == WHITE) myInc = value;
-        if (word == "binc" && board.side == BLACK) myInc = value;
+        if (word == "winc"  && board.side == WHITE) myInc = value;
+        if (word == "binc"  && board.side == BLACK) myInc = value;
     }
 
     int timeMs = moveTime;

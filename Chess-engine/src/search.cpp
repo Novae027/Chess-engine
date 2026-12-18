@@ -5,8 +5,9 @@
 long long startTime = 0;
 int timeLimitMs = 0;          // 0 = no limit
 bool stopSearch = false;
-int rootScore = 0;            // score of the last finished root search
-
+        
+int rootScore = 0;    // score of the last finished root search
+int currentDepth = 0;
 long long nowMs() {
     using namespace std::chrono;
     return duration_cast<milliseconds>(steady_clock::now().time_since_epoch()).count();
@@ -160,13 +161,11 @@ int alphaBeta(Board& board, int depth, int alpha, int beta, int ply) {
     for (int i = 0; i < currmoves.count; i++) {
         if (useMoveOrdering) pickBest(currmoves, scores, i);
 
-        Board saved = board;
-        if (!makeMove(board, currmoves.moves[i])) continue;
+        Board next = board;
+        if (!makeMove(next, currmoves.moves[i])) continue;
         legalmoves++;
 
-        int score = -alphaBeta(board, depth - 1, -beta, -alpha, ply + 1);
-
-        board = saved;
+        int score = -alphaBeta(next, depth - 1, -beta, -alpha, ply + 1);
 
         if (score >= beta) {
             Move move = currmoves.moves[i];
@@ -204,11 +203,11 @@ Move findBestMove(Board& board, int depth, Move firstMove) {
     int beta = INFINITY_SCORE;
 
     for (int i = 0; i < currmoves.count; i++) {
-        Board saved = board;
-        if (!makeMove(board, currmoves.moves[i])) continue;
 
-        int score = -alphaBeta(board, depth - 1, -beta, -alpha, 1);
-        board = saved;
+        Board next = board;
+        if (!makeMove(next, currmoves.moves[i])) continue;
+
+        int score = -alphaBeta(next, depth - 1, -beta, -alpha, 1);
 
         if (stopSearch) break;      // out of time: this score is unfinished
 
@@ -225,18 +224,19 @@ Move findBestMove(Board& board, int depth, Move firstMove) {
 
 Move think(Board& board, int timeMs, int maxDepth) {
     startTime = nowMs();
-    timeLimitMs = timeMs;
     stopSearch = false;
     nodes = 0;
-
     Move bestMove = NO_MOVE;
 
     for (int depth = 1; depth <= maxDepth; depth++) {
+        currentDepth = depth;
+        timeLimitMs = (depth == 1) ? 0 : timeMs;   // depth 1 always finishes so no illegal moves are made
+
         Move move = findBestMove(board, depth, bestMove);
+        if (stopSearch)
+            break;                                 // unfinished depth: keep the last one
 
-        if (stopSearch && depth > 1) break;     // unfinished depth
         bestMove = move;
-
         std::cout << "info depth " << depth << " score cp " << rootScore << " nodes " << nodes
                   << " time " << nowMs() - startTime << " pv " << moveToString(bestMove) << std::endl;
     }

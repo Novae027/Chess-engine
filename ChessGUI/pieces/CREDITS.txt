@@ -1,0 +1,2 @@
+Piece images: "cburnett" set by Colin M.L. Burnett, licensed CC BY-SA 3.0 / GPLv2+.
+Source: https://github.com/lichess-org/lila/tree/master/public/piece/cburnett
