@@ -1,19 +1,3 @@
-/*
-chess-engine/              ← main folder
-│
-├── src/                   ← all code goes here
-│   ├── types.h
-│   ├── board.h
-│   ├── board.cpp
-│   ├── search.h
-│   ├── search.cpp
-│   └── main.cpp
-│
-├── README.md              ← added at the end, for GitHub
-├── CMakeLists.txt         ← added at the end, for GitHub
-└── .gitignore             ← added at the end, for GitHub
-*/
-
 #include "board.h"
 #include "search.h"
 #include <iostream>

@@ -550,7 +550,6 @@ int pieceOccupation(Board& board, int square) {
 
 
 bool makeMove(Board& board, const Move& move) {
-    Board saved = board;
 
     Color side = board.side;
     Color enemy = (side == WHITE) ? BLACK : WHITE;

@@ -62,12 +62,11 @@ int minimax(Board& board, int depth, int ply) {
     int score = 0;
     for (int i = 0; i < currmoves.count; i++) {
 
-        Board saved = board;
-        if (!makeMove(board, currmoves.moves[i]))continue;
+        Board next = board;
+        if (!makeMove(next, currmoves.moves[i])) continue;
         legalmoves++;
 
-        score = -minimax(board, depth - 1, ply + 1);
-        board = saved;
+        score = -minimax(next, depth - 1, ply + 1);
 
         if (score > bestscore) {
             bestscore = score;
@@ -93,11 +92,10 @@ Move findBestMoveMinimax(Board& board, int depth) {
     int bestScore = -INFINITY_SCORE;
 
     for (int i = 0; i < currmoves.count; i++) {
-        Board saved = board;
-        if (!makeMove(board, currmoves.moves[i])) continue;
+        Board next = board;
+        if (!makeMove(next, currmoves.moves[i])) continue;
 
-        int score = -minimax(board, depth - 1, 1);
-        board = saved;
+        int score = -minimax(next, depth - 1, 1);
 
         if (score > bestScore) {
             bestScore = score;
@@ -140,14 +138,52 @@ void storeKiller(const Move& move, int ply) {
     killers[ply][0] = move;
 }
 
+bool useQuiescence = true;
 
+//Chcek for depth 0 and the position has no captures
+int quiescence(Board& board, int alpha, int beta, int ply) {
+    nodes++;
+    checkTime();
+    if (stopSearch) return 0;
+
+    // the side to move doesn't have to capture, so the current eval is a floor
+    int standPat = evaluate(board);
+    if (standPat >= beta) return beta;
+    if (standPat > alpha) alpha = standPat;
+
+    if (ply >= 63) return alpha;     // killers has 64 slots
+
+    MoveList currmoves;
+    generateMoves(board, currmoves);
+
+    int scores[256];
+    for (int i = 0; i < currmoves.count; i++)
+        scores[i] = scoreMove(board, currmoves.moves[i], ply);
+
+    for (int i = 0; i < currmoves.count; i++) {
+        pickBest(currmoves, scores, i);
+
+        Move move = currmoves.moves[i];
+        if (move.flag != CAPTURE && move.flag != EN_PASSANT)
+            break;                   // captures come first, so the rest are quiet
+
+        Board next = board;
+        if (!makeMove(next, move)) continue;
+
+        int score = -quiescence(next, -beta, -alpha, ply + 1);
+
+        if (score >= beta) return beta;
+        if (score > alpha) alpha = score;
+    }
+    return alpha;
+}
 
 int alphaBeta(Board& board, int depth, int alpha, int beta, int ply) {
     nodes++;
     checkTime();
     if (stopSearch) return 0;
 
-    if (depth == 0) return evaluate(board);
+    if (depth == 0)return useQuiescence ? quiescence(board, alpha, beta, ply) : evaluate(board);
 
     MoveList currmoves;
     generateMoves(board, currmoves);
