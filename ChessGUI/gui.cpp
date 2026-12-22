@@ -444,7 +444,9 @@ void drawBoardWindow() {
 int main() {
     initLeaperTables();
     initMagics();
+    initZobrist();
 
+    clearTT();
     resetGame();
 
     glfwInit();
