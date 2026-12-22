@@ -4,7 +4,7 @@
 #include <vector>
 #include <sstream>
 
-// Build a bitboard from square names, e.g. squares({"b3", "c2"})
+// Build a bitboard from square names
 U64 squares(std::vector<std::string> names) {
     U64 bb = 0;
     for (const std::string& name : names)
@@ -13,7 +13,7 @@ U64 squares(std::vector<std::string> names) {
 }
 
 // Test: compare what your code made with the correct answer.
-// Prints PASS, or FAIL plus both boards so you can see the difference.
+// Prints PASS, or FAIL plus both boards to see the difference
 void check(std::string testName, U64 got, U64 expected) {
     if (got == expected) {
         std::cout << "PASS  " << testName << "\n";
@@ -43,7 +43,23 @@ void checkMove(std::string testName, Move got, std::string expected) {
         std::cout << "FAIL  " << testName << "   got " << text << ", expected " << expected << "\n";
 }
 
+// plays a move like "e2e4" on the board, for the tests
+void playMove(Board& board, const std::string& text) {
+    MoveList list;
+    generateMoves(board, list);
+
+    for (int i = 0; i < list.count; i++) {
+        if (moveToString(list.moves[i]) == text) {
+            makeMove(board, list.moves[i]);
+            return;
+        }
+    }
+}
+
 void runTests() {
+
+    useQuiescence = false;
+    useTT = false;
     
     // white pawns: should show the full 2nd rank
     printBitboard(squares({ "a2", "b2", "c2", "d2", "e2", "f2", "g2", "h2" }));
@@ -161,6 +177,52 @@ void runTests() {
     checkNumber("ordering keeps the same score", orderedScore, unorderedScore);
     std::cout << "nodes without ordering: " << unorderedNodes << "\n";
     std::cout << "nodes with ordering:    " << orderedNodes << "\n";
+
+
+    useQuiescence = true;
+    std::string kiwipete = "r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1";
+
+    loadFEN(board, kiwipete);
+    checkNumber("hash after loadFEN", board.hash == computeHash(board), 1);
+    checkNumber("perft still correct", perft(board, 3), 97862);
+
+    // random games: the fast hash must always match the slow one
+    int wrongHashes = 0;
+    for (int game = 0; game < 200; game++) {
+        loadFEN(board, kiwipete);
+        for (int ply = 0; ply < 60; ply++) {
+            MoveList list;
+            generateMoves(board, list);
+
+            Board next = board;
+            if (!makeMove(next, list.moves[random64() % list.count])) continue;
+            board = next;
+            if (board.hash != computeHash(board)) wrongHashes++;
+        }
+    }
+    checkNumber("wrong hashes", wrongHashes, 0);
+
+    // same position, different move order
+    Board first, second;
+    loadFEN(first, "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1");
+    second = first;
+    playMove(first, "g1f3");  playMove(first, "g8f6");  playMove(first, "b1c3");
+    playMove(second, "b1c3"); playMove(second, "g8f6"); playMove(second, "g1f3");
+    checkNumber("transposition gives same hash", first.hash == second.hash, 1);
+
+    loadFEN(board, kiwipete);
+    useTT = false;
+    nodes = 0;
+    findBestMove(board, 5);
+    int scoreWithout = rootScore;
+    std::cout << "nodes without TT: " << nodes << "\n";
+
+    useTT = true;
+    clearTT();
+    nodes = 0;
+    findBestMove(board, 5);
+    std::cout << "nodes with TT:    " << nodes << "\n";
+    checkNumber("TT keeps the same score", rootScore, scoreWithout);
   
 }
 
@@ -249,7 +311,7 @@ void uciLoop() {
             std::cout << "uciok" << std::endl;
         }
         else if (command == "isready")    std::cout << "readyok" << std::endl;
-        else if (command == "ucinewgame") loadFEN(board, START_FEN);
+        else if (command == "ucinewgame") { loadFEN(board, START_FEN); clearTT(); }
         else if (command == "position")   handlePosition(board, input);
         else if (command == "go")         handleGo(board, input);
         else if (command == "quit")       break;
@@ -268,6 +330,8 @@ void uciLoop() {
 int main() {
     initLeaperTables();
     initMagics();
+    initZobrist();
+
     uciLoop();
     return 0;
 }

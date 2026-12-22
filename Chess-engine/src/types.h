@@ -7,6 +7,8 @@ using U64 = uint64_t;
 enum Color { WHITE, BLACK };
 enum Piece { WP, WN, WB, WR, WQ, WK, BP, BN, BB, BR, BQ, BK, NO_PIECE };
 
+extern bool useTT;
+void clearTT();//clears the transposition table
 
 //not used now(after magicboards)
 //const U64 NOT_A_FILE  = ~0x0101010101010101ULL;

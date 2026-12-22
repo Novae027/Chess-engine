@@ -11,6 +11,10 @@ extern int currentDepth;
 
 extern long long nodes;     // positions visited, for the counters in the video
 
+extern bool useQuiescence;
+extern bool useTT;
+void clearTT();
+
 bool inCheck(const Board& board);
 int evaluate(const Board& board);
 int minimax(Board& board, int depth, int ply);

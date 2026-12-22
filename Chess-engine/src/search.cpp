@@ -108,6 +108,9 @@ Move findBestMoveMinimax(Board& board, int depth) {
 
 
 
+
+//MOVE ORDERING FUNCTIONS 
+
 bool useMoveOrdering = true;      // switch off to compare node counts
 Move killers[64][2];              // 2 quiet moves per ply that caused a cutoff
 
@@ -120,7 +123,9 @@ void pickBest(MoveList& list, int scores[], int start) {
     std::swap(scores[start], scores[best]);
 }
 
-int scoreMove(Board& board, const Move& move, int ply) {
+int scoreMove(Board& board, const Move& move, int ply, Move ttMove = NO_MOVE) {
+    if (sameMove(move, ttMove)) return 20000;     // best move from an earlier search
+
     if (move.flag == CAPTURE || move.flag == EN_PASSANT) {
         int victim = (move.flag == EN_PASSANT) ? WP : pieceOccupation(board, move.to) % 6;
         int attacker = move.piece % 6;
@@ -138,7 +143,47 @@ void storeKiller(const Move& move, int ply) {
     killers[ply][0] = move;
 }
 
+
+
+
+//TRANSPOSTION TABLES
+
 bool useQuiescence = true;
+bool useTT = true;
+
+enum TTFlag { EXACT, LOWER, UPPER };//exact is for the true value of minimax, lower is the lower bound if its above beta , upper if its less than alpha bad move
+
+struct TTEntry {
+    U64 key;
+    int depth;
+    int score;
+    int flag;
+    Move bestMove;
+};
+
+const int TT_SIZE = 1 << 20;          // must be a power of 2
+std::vector<TTEntry> tt(TT_SIZE);
+
+void clearTT() {
+    std::fill(tt.begin(), tt.end(), TTEntry{ 0, 0, 0, EXACT, NO_MOVE });
+}
+
+// mate scores count plies from the root, the table needs them from this position
+int scoreToTT(int score, int ply) {
+    if (score > MATE_SCORE - 1000) return score + ply;
+    if (score < -MATE_SCORE + 1000) return score - ply;
+    return score;
+}
+
+int scoreFromTT(int score, int ply) {
+    if (score > MATE_SCORE - 1000) return score - ply;
+    if (score < -MATE_SCORE + 1000) return score + ply;
+    return score;
+}
+
+
+
+//ACTUAL SEARCH PART
 
 //Chcek for depth 0 and the position has no captures
 int quiescence(Board& board, int alpha, int beta, int ply) {
@@ -183,43 +228,67 @@ int alphaBeta(Board& board, int depth, int alpha, int beta, int ply) {
     checkTime();
     if (stopSearch) return 0;
 
-    if (depth == 0)return useQuiescence ? quiescence(board, alpha, beta, ply) : evaluate(board);
+    if (depth == 0) return useQuiescence ? quiescence(board, alpha, beta, ply) : evaluate(board);
+
+    TTEntry& entry = tt[board.hash & (TT_SIZE - 1)];
+    Move ttMove = NO_MOVE;
+
+    if (useTT && entry.key == board.hash) {
+        ttMove = entry.bestMove;
+
+        if (entry.depth >= depth) {
+            int score = scoreFromTT(entry.score, ply);
+            if (entry.flag == EXACT) return score;
+            if (entry.flag == LOWER && score >= beta) return beta;
+            if (entry.flag == UPPER && score <= alpha) return alpha;
+        }
+    }
 
     MoveList currmoves;
     generateMoves(board, currmoves);
 
     int scores[256];
     for (int i = 0; i < currmoves.count; i++)
-        scores[i] = scoreMove(board, currmoves.moves[i], ply);
+        scores[i] = scoreMove(board, currmoves.moves[i], ply, ttMove);
 
     int legalmoves = 0;
+    int alphaStart = alpha;
+    Move bestMove = NO_MOVE;
 
     for (int i = 0; i < currmoves.count; i++) {
         if (useMoveOrdering) pickBest(currmoves, scores, i);
 
+        Move move = currmoves.moves[i];
         Board next = board;
-        if (!makeMove(next, currmoves.moves[i])) continue;
+        if (!makeMove(next, move)) continue;
         legalmoves++;
 
         int score = -alphaBeta(next, depth - 1, -beta, -alpha, ply + 1);
+        if (stopSearch) return 0;      // unfinished score
 
         if (score >= beta) {
-            Move move = currmoves.moves[i];
             if (move.flag != CAPTURE && move.flag != EN_PASSANT)
                 storeKiller(move, ply);
+            if (useTT) entry = { board.hash, depth, scoreToTT(beta, ply), LOWER, move };
             return beta;
         }
-        if (score > alpha) alpha = score;
+        if (score > alpha) {
+            alpha = score;
+            bestMove = move;
+        }
     }
 
     if (legalmoves == 0) {
         if (inCheck(board)) return -MATE_SCORE + ply;
         return 0;
     }
+
+    if (useTT) {
+        int flag = (alpha > alphaStart) ? EXACT : UPPER;
+        entry = { board.hash, depth, scoreToTT(alpha, ply), flag, bestMove };
+    }
     return alpha;
 }
-
-
 
  
 Move findBestMove(Board& board, int depth, Move firstMove) {

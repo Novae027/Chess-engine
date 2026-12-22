@@ -95,7 +95,34 @@ void printMoves(const MoveList& list) {
     std::cout << "\n" << list.count << " moves\n\n";
 }
 
+U64 pieceKeys[12][64];
+U64 sideKey;
+U64 castlingKeys[16];
+U64 enPassantKeys[64];
 
+// one random number for every fact about a position
+void initZobrist() {
+    for (int piece = 0; piece < 12; piece++)
+        for (int square = 0; square < 64; square++)
+            pieceKeys[piece][square] = random64();
+
+    sideKey = random64();
+    for (int i = 0; i < 16; i++) castlingKeys[i] = random64();
+    for (int i = 0; i < 64; i++) enPassantKeys[i] = random64();
+}
+
+// used by FEN and makeMove 
+U64 computeHash(const Board& board) {
+    U64 hash = 0;
+    for (int piece = 0; piece < 12; piece++) {
+        U64 bb = board.pieces[piece];
+        while (bb) hash ^= pieceKeys[piece][popLowest(bb)];
+    }
+    if (board.side == BLACK) hash ^= sideKey;
+    hash ^= castlingKeys[board.castling];
+    if (board.enPassant != -1) hash ^= enPassantKeys[board.enPassant];
+    return hash;
+}
 
 //FEN
 void loadFEN(Board& board, const std::string& fen) {
@@ -138,6 +165,7 @@ void loadFEN(Board& board, const std::string& fen) {
     if (castling.find('q') != std::string::npos) board.castling |= 8;
 
     board.enPassant = (enPassant == "-") ? -1 : squareFromName(enPassant);
+    board.hash = computeHash(board);
 }
 
 
@@ -548,9 +576,8 @@ int pieceOccupation(Board& board, int square) {
     return NO_PIECE;
 }
 
-
+//returns false if that move is not illegal and make the move and changes the hash key
 bool makeMove(Board& board, const Move& move) {
-
     Color side = board.side;
     Color enemy = (side == WHITE) ? BLACK : WHITE;
 
@@ -560,13 +587,15 @@ bool makeMove(Board& board, const Move& move) {
         int piece = pieceOccupation(board, sq);
 
         board.pieces[piece] &= ~bit(sq);
+        board.hash ^= pieceKeys[piece][sq];
     }
     else if (move.flag == EN_PASSANT) {
 
-        int sq = (side == WHITE) ? move.to - 8 : move.to + 8;   
+        int sq = (side == WHITE) ? move.to - 8 : move.to + 8;   // pawn is behind the target square
         int pawn = (side == WHITE) ? BP : WP;
 
         board.pieces[pawn] &= ~bit(sq);
+        board.hash ^= pieceKeys[pawn][sq];
     }
     else if (move.flag == CASTLING) {
 
@@ -580,18 +609,22 @@ bool makeMove(Board& board, const Move& move) {
 
         board.pieces[rook] &= ~bit(rookFrom);
         board.pieces[rook] |= bit(rookTo);
+        board.hash ^= pieceKeys[rook][rookFrom] ^ pieceKeys[rook][rookTo];
     }
 
-
     board.pieces[move.piece] &= ~bit(move.from);
-
+    board.hash ^= pieceKeys[move.piece][move.from];
 
     if (move.promotion != NO_PIECE) {
         board.pieces[move.promotion] |= bit(move.to);
+        board.hash ^= pieceKeys[move.promotion][move.to];
     }
     else {
         board.pieces[move.piece] |= bit(move.to);
+        board.hash ^= pieceKeys[move.piece][move.to];
     }
+
+    if (board.enPassant != -1) board.hash ^= enPassantKeys[board.enPassant];   // remove old hash key then add it again 
 
     if (move.flag == DOUBLE_PUSH) {
         board.enPassant = (move.from + move.to) / 2;
@@ -599,8 +632,11 @@ bool makeMove(Board& board, const Move& move) {
     else {
         board.enPassant = -1;
     }
+    if (board.enPassant != -1) board.hash ^= enPassantKeys[board.enPassant];   // add new
 
+    board.hash ^= castlingKeys[board.castling];
     board.castling &= CASTLING_KEEP[move.from] & CASTLING_KEEP[move.to];
+    board.hash ^= castlingKeys[board.castling];
 
     if (move.piece == WP || move.piece == BP || move.flag == CAPTURE || move.flag == EN_PASSANT) {
         board.halfmoveClock = 0;
@@ -620,12 +656,14 @@ bool makeMove(Board& board, const Move& move) {
     board.occupied[2] = board.occupied[WHITE] | board.occupied[BLACK];
 
     board.side = enemy;
+    board.hash ^= sideKey;
 
     U64 king = board.pieces[(side == WHITE) ? WK : BK];
     int kingSquare = popLowest(king);
 
-    if (isSquareAttacked(board, kingSquare, enemy))
-        return false;      // illegal
+    if (isSquareAttacked(board, kingSquare, enemy)) {   // left our own king in check
+        return false;
+    }
     return true;
 }
 
