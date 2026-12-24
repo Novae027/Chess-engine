@@ -63,6 +63,7 @@ void runTests() {
     useNullMove = false;
     useLMR = false;
     useCheckExtension = false;
+    usePesto = false;
     
     // white pawns: should show the full 2nd rank
     printBitboard(squares({ "a2", "b2", "c2", "d2", "e2", "f2", "g2", "h2" }));

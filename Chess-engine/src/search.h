@@ -25,8 +25,14 @@ Move think(Board& board, int timeMs, int maxDepth);
 
 int alphaBeta(Board& board, int depth, int alpha, int beta, int ply, bool allowNull = true);
 
+//Null move + LMR
 extern bool useNullMove;
 extern bool useLMR;
 extern bool useCheckExtension;
 bool hasPieces(const Board& board);
 void makeNullMove(Board& board);
+
+
+
+extern bool usePesto;
+int evaluateMaterial(const Board& board);
