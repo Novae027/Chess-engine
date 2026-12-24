@@ -8,6 +8,29 @@ bool stopSearch = false;
         
 int rootScore = 0;    // score of the last finished root search
 int currentDepth = 0;
+
+bool useNullMove = true;
+bool useLMR = true;
+bool useCheckExtension = true;
+
+// false when the side to move only has pawns and a king
+bool hasPieces(const Board& board) {
+    int first = (board.side == WHITE) ? WN : BN;
+    for (int i = first; i < first + 4; i++) {      // knight, bishop, rook, queen
+        if (board.pieces[i]) return true;
+    }
+    return false;
+}
+
+void makeNullMove(Board& board) {
+    if (board.enPassant != -1) board.hash ^= enPassantKeys[board.enPassant];
+    board.enPassant = -1;
+    board.side = (board.side == WHITE) ? BLACK : WHITE;
+    board.hash ^= sideKey;
+}
+
+
+
 long long nowMs() {
     using namespace std::chrono;
     return duration_cast<milliseconds>(steady_clock::now().time_since_epoch()).count();
@@ -223,10 +246,15 @@ int quiescence(Board& board, int alpha, int beta, int ply) {
     return alpha;
 }
 
-int alphaBeta(Board& board, int depth, int alpha, int beta, int ply) {
+int alphaBeta(Board& board, int depth, int alpha, int beta, int ply, bool allowNull) {
     nodes++;
     checkTime();
     if (stopSearch) return 0;
+
+    if (ply >= 63) return evaluate(board);     // killers has 64 slots
+
+    bool checked = inCheck(board);
+    if (useCheckExtension && checked) depth++;
 
     if (depth == 0) return useQuiescence ? quiescence(board, alpha, beta, ply) : evaluate(board);
 
@@ -242,6 +270,16 @@ int alphaBeta(Board& board, int depth, int alpha, int beta, int ply) {
             if (entry.flag == LOWER && score >= beta) return beta;
             if (entry.flag == UPPER && score <= alpha) return alpha;
         }
+    }
+
+    // skip my turn if i am still above beta
+    if (useNullMove && allowNull && depth >= 3 && !checked && hasPieces(board)) {
+        Board next = board;
+        makeNullMove(next);
+
+        int score = -alphaBeta(next, depth - 3, -beta, -beta + 1, ply + 1, false);
+        if (stopSearch) return 0;
+        if (score >= beta) return beta;
     }
 
     MoveList currmoves;
@@ -263,8 +301,17 @@ int alphaBeta(Board& board, int depth, int alpha, int beta, int ply) {
         if (!makeMove(next, move)) continue;
         legalmoves++;
 
-        int score = -alphaBeta(next, depth - 1, -beta, -alpha, ply + 1);
-        if (stopSearch) return 0;      // unfinished score
+        bool quiet = move.flag != CAPTURE && move.flag != EN_PASSANT && move.promotion == NO_PIECE;
+        bool reduce = useLMR && legalmoves > 4 && depth >= 3 && quiet && !checked && !inCheck(next);
+
+        // late quiet moves are usually bad, so only check if they beat alpha
+        int score = alpha + 1;
+        if (reduce)
+            score = -alphaBeta(next, depth - 2, -alpha - 1, -alpha, ply + 1);
+
+        if (score > alpha)
+            score = -alphaBeta(next, depth - 1, -beta, -alpha, ply + 1);
+        if (stopSearch) return 0;      // unfinished score, don't store it
 
         if (score >= beta) {
             if (move.flag != CAPTURE && move.flag != EN_PASSANT)
@@ -279,7 +326,7 @@ int alphaBeta(Board& board, int depth, int alpha, int beta, int ply) {
     }
 
     if (legalmoves == 0) {
-        if (inCheck(board)) return -MATE_SCORE + ply;
+        if (checked) return -MATE_SCORE + ply;
         return 0;
     }
 
@@ -289,7 +336,6 @@ int alphaBeta(Board& board, int depth, int alpha, int beta, int ply) {
     }
     return alpha;
 }
-
  
 Move findBestMove(Board& board, int depth, Move firstMove) {
     MoveList currmoves;

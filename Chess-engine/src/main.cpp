@@ -60,6 +60,9 @@ void runTests() {
 
     useQuiescence = false;
     useTT = false;
+    useNullMove = false;
+    useLMR = false;
+    useCheckExtension = false;
     
     // white pawns: should show the full 2nd rank
     printBitboard(squares({ "a2", "b2", "c2", "d2", "e2", "f2", "g2", "h2" }));
@@ -223,6 +226,45 @@ void runTests() {
     findBestMove(board, 5);
     std::cout << "nodes with TT:    " << nodes << "\n";
     checkNumber("TT keeps the same score", rootScore, scoreWithout);
+
+
+    // pawns only: a null move is not allowed here
+    loadFEN(board, "8/8/8/3k4/8/3K4/3P4/8 w - - 0 1");
+    checkNumber("no pieces, no null move", hasPieces(board), 0);
+
+    // the hash after a null move must match one made from scratch
+    loadFEN(board, "rnbqkbnr/ppp1pppp/8/8/3pP3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1");
+    makeNullMove(board);
+    checkNumber("null move hash", board.hash == computeHash(board), 1);
+
+    useNullMove = true;
+    useLMR = true;
+    useCheckExtension = true;
+    loadFEN(board, "6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1");
+    clearTT();
+    checkMove("still finds mate in 1", findBestMove(board, 4), "a1a8");
+
+    loadFEN(board, kiwipete);
+    useNullMove = false;
+    useLMR = false;
+    useCheckExtension = false;
+    clearTT();
+    nodes = 0;
+    findBestMove(board, 6);
+    long long before = nodes;
+
+    useNullMove = true;
+    useLMR = true;
+    clearTT();
+    nodes = 0;
+    findBestMove(board, 6);
+    std::cout << "depth 6 nodes: " << before << " -> " << nodes << "\n";
+
+    useCheckExtension = true;
+    clearTT();
+    nodes = 0;
+    findBestMove(board, 6);
+    std::cout << "with check extension: " << nodes << "\n";
   
 }
 

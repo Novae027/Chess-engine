@@ -18,7 +18,15 @@ void clearTT();
 bool inCheck(const Board& board);
 int evaluate(const Board& board);
 int minimax(Board& board, int depth, int ply);
-int alphaBeta(Board& board, int depth, int alpha, int beta, int ply);
 Move findBestMove(Board& board, int depth, Move firstMove = NO_MOVE);
 Move findBestMoveMinimax(Board& board, int depth);
 Move think(Board& board, int timeMs, int maxDepth);
+
+
+int alphaBeta(Board& board, int depth, int alpha, int beta, int ply, bool allowNull = true);
+
+extern bool useNullMove;
+extern bool useLMR;
+extern bool useCheckExtension;
+bool hasPieces(const Board& board);
+void makeNullMove(Board& board);
