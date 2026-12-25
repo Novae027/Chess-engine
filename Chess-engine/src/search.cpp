@@ -1,6 +1,8 @@
 #include "search.h"
 #include <iostream>
 #include <chrono>
+#include <algorithm>
+
 
 long long startTime = 0;
 int timeLimitMs = 0;          // 0 = no limit
@@ -12,6 +14,23 @@ int currentDepth = 0;
 bool useNullMove = true;
 bool useLMR = true;
 bool useCheckExtension = true;
+
+
+
+bool useDraws = true;
+
+U64 history[1024];       // hashes of the positions before the current one
+int historyCount = 0;
+
+// a capture or pawn move resets halfmoveClock, and nothing before it can repeat
+bool isRepetition(const Board& board) {
+    int oldest = std::max(0, historyCount - board.halfmoveClock);
+    for (int i = historyCount - 1; i >= oldest; i--) {
+        if (history[i] == board.hash) return true;
+    }
+    return false;
+}
+
 
 // false when the side to move only has pawns and a king
 bool hasPieces(const Board& board) {
@@ -250,7 +269,7 @@ int alphaBeta(Board& board, int depth, int alpha, int beta, int ply, bool allowN
     nodes++;
     checkTime();
     if (stopSearch) return 0;
-
+    if (useDraws && (board.halfmoveClock >= 100 || isRepetition(board))) return 0;
     if (ply >= 63) return evaluate(board);     // killers has 64 slots
 
     bool checked = inCheck(board);
@@ -277,7 +296,10 @@ int alphaBeta(Board& board, int depth, int alpha, int beta, int ply, bool allowN
         Board next = board;
         makeNullMove(next);
 
+        history[historyCount++] = board.hash;
         int score = -alphaBeta(next, depth - 3, -beta, -beta + 1, ply + 1, false);
+        historyCount--;
+
         if (stopSearch) return 0;
         if (score >= beta) return beta;
     }
@@ -303,6 +325,7 @@ int alphaBeta(Board& board, int depth, int alpha, int beta, int ply, bool allowN
 
         bool quiet = move.flag != CAPTURE && move.flag != EN_PASSANT && move.promotion == NO_PIECE;
         bool reduce = useLMR && legalmoves > 4 && depth >= 3 && quiet && !checked && !inCheck(next);
+        history[historyCount++] = board.hash;
 
         // late quiet moves are usually bad, so only check if they beat alpha
         int score = alpha + 1;
@@ -311,7 +334,11 @@ int alphaBeta(Board& board, int depth, int alpha, int beta, int ply, bool allowN
 
         if (score > alpha)
             score = -alphaBeta(next, depth - 1, -beta, -alpha, ply + 1);
-        if (stopSearch) return 0;      // unfinished score, don't store it
+
+        historyCount--;
+
+
+        if (stopSearch) return 0;      // unfinished score
 
         if (score >= beta) {
             if (move.flag != CAPTURE && move.flag != EN_PASSANT)
@@ -358,7 +385,9 @@ Move findBestMove(Board& board, int depth, Move firstMove) {
         Board next = board;
         if (!makeMove(next, currmoves.moves[i])) continue;
 
+        history[historyCount++] = board.hash;
         int score = -alphaBeta(next, depth - 1, -beta, -alpha, 1);
+        historyCount--;
 
         if (stopSearch) break;      // out of time: this score is unfinished
 
@@ -390,6 +419,9 @@ Move think(Board& board, int timeMs, int maxDepth) {
         bestMove = move;
         std::cout << "info depth " << depth << " score cp " << rootScore << " nodes " << nodes
                   << " time " << nowMs() - startTime << " pv " << moveToString(bestMove) << std::endl;
+      
+        // the next depth takes longer than this one did
+        if (useDraws && timeMs > 0 && nowMs() - startTime > timeMs / 2) break;
     }
     return bestMove;
 }
@@ -530,6 +562,28 @@ const int PHASE_INC[6] = { 0, 1, 1, 2, 4, 0 };       // 24 with every piece on t
 
 bool usePesto = true;
 
+
+bool usePassed = true;
+
+const int MG_PASSED[8] = { 0, 0, 5, 10, 20, 40, 60, 0 };        // by how far the pawn has gone
+const int EG_PASSED[8] = { 0, 10, 15, 30, 50, 80, 130, 0 };
+
+// no enemy pawn in front of it on its own file or the two next to it
+bool isPassed(int square, int color, U64 enemyPawns) {
+    const U64 FILE_A = 0x0101010101010101ULL;
+    int file = square % 8;
+    int rank = square / 8;
+
+    U64 files = FILE_A << file;
+    if (file > 0) files |= FILE_A << (file - 1);
+    if (file < 7) files |= FILE_A << (file + 1);
+
+    U64 ahead = (color == WHITE) ? ~0ULL << (8 * (rank + 1)) : (1ULL << (8 * rank)) - 1;
+    return (files & ahead & enemyPawns) == 0;
+}
+
+
+
 int evaluate(const Board& board) {
     if (!usePesto) return evaluateMaterial(board);
 
@@ -549,6 +603,13 @@ int evaluate(const Board& board) {
             mg[color] += MG_VALUE[type] + MG_TABLE[type][index];
             eg[color] += EG_VALUE[type] + EG_TABLE[type][index];
             phase += PHASE_INC[type];
+
+
+            if (usePassed && type == 0 && isPassed(square, color, board.pieces[(color == WHITE) ? BP : WP])) {
+                int rank = (color == WHITE) ? square / 8 : 7 - square / 8;
+                mg[color] += MG_PASSED[rank];
+                eg[color] += EG_PASSED[rank];
+            }
         }
     }
     if (phase > 24) phase = 24;      // early promotions

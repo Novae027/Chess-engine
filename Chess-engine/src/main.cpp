@@ -64,6 +64,7 @@ void runTests() {
     useLMR = false;
     useCheckExtension = false;
     usePesto = false;
+    useDraws = false;
     
     // white pawns: should show the full 2nd rank
     printBitboard(squares({ "a2", "b2", "c2", "d2", "e2", "f2", "g2", "h2" }));
@@ -266,6 +267,25 @@ void runTests() {
     nodes = 0;
     findBestMove(board, 6);
     std::cout << "with check extension: " << nodes << "\n";
+
+
+    loadFEN(board, "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1");
+    historyCount = 0;
+    checkNumber("no repetition at start", isRepetition(board), 0);
+
+    for (std::string move : { "g1f3", "g8f6", "f3g1", "f6g8" }) {
+        history[historyCount++] = board.hash;
+        playMove(board, move);
+    }
+    checkNumber("knights back home = repetition", isRepetition(board), 1);
+    historyCount = 0;
+
+    loadFEN(board, "4k3/2p5/8/P2P4/8/8/7p/4K3 w - - 0 1");
+    checkNumber("a5 is passed", isPassed(32, WHITE, board.pieces[BP]), 1);
+    checkNumber("d5 is not passed", isPassed(35, WHITE, board.pieces[BP]), 0);
+    checkNumber("h2 is passed", isPassed(15, BLACK, board.pieces[WP]), 1);
+
+    useDraws = true;
   
 }
 
@@ -285,6 +305,7 @@ Move parseMove(Board& board, const std::string& text) {
 
 
 void handlePosition(Board& board, std::istringstream& input) {
+    historyCount = 0;
     std::string word;
     input >> word;
 
@@ -304,6 +325,7 @@ void handlePosition(Board& board, std::istringstream& input) {
         std::string moveText;
         while (input >> moveText) {
             Move move = parseMove(board, moveText);
+            history[historyCount++] = board.hash;
             makeMove(board, move);
         }
     }

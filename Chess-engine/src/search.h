@@ -33,6 +33,14 @@ bool hasPieces(const Board& board);
 void makeNullMove(Board& board);
 
 
-
+//PeSTO
 extern bool usePesto;
 int evaluateMaterial(const Board& board);
+
+//Draws + endgame
+extern bool useDraws;
+extern bool usePassed;
+extern U64 history[1024];
+extern int historyCount;
+bool isRepetition(const Board& board);
+bool isPassed(int square, int color, U64 enemyPawns);
